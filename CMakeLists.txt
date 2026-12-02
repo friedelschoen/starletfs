@@ -7,17 +7,21 @@ set(CMAKE_TOOLCHAIN_FILE
 
 project(starletfs LANGUAGES C ASM)
 
-set(CMAKE_C_STANDARD 99)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS ON)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+include(CTest)
 
 option(CAN_HAZ_USBGECKO "Enable USB Gecko support" ON)
 option(GECKO_LFCR "Enable LFCR linefeeds" OFF)
 option(GECKO_SAFE "Enable safe USB Gecko functions" OFF)
 
 set(BOOTMII "bootmii" CACHE STRING "BootMii upload utility")
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
 
 add_compile_options(
     -Os
@@ -154,3 +158,7 @@ install(
     FILES "${CMAKE_CURRENT_BINARY_DIR}/armboot.bin"
     DESTINATION bootmii
 )
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

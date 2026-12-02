@@ -1,0 +1,31 @@
+From 4c082851b29e9020e9f1ebe930fe542e02e2ff2f Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Friedel=20Sch=C3=B6n?= <derfriedmundschoen@gmail.com>
+Date: Wed, 2 Dec 2026 22:35:54 +0100
+Subject: [PATCH] hppl: do not wait for ARM-handshake
+
+---
+ back/src/ppc.rs | 6 +++---
+ 1 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/back/src/ppc.rs b/back/src/ppc.rs
+index 0b343eb..47325cd 100644
+--- a/back/src/ppc.rs
++++ b/back/src/ppc.rs
+@@ -583,11 +583,11 @@ impl Backend for PpcBackend {
+         }
+ 
+         // Block until we get an IRQ with an ACK/MSG
+-        self.wait_for_ack();
++        // self.wait_for_ack();
+ 
+         // Send an extra ACK
+-        self.bus.write().hlwd.ipc.state.arm_ack = true;
+-        thread::sleep(std::time::Duration::from_millis(100));
++        // self.bus.write().hlwd.ipc.state.arm_ack = true;
++        // thread::sleep(std::time::Duration::from_millis(100));
+ 
+         loop {
+             // Try binding to the socket
+-- 
+2.56.1
+

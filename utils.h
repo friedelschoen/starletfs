@@ -11,6 +11,8 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 #ifndef __UTILS_H__
 #define __UTILS_H__
 
+#include "types.h"
+
 static inline u32 read32(u32 addr) {
 	u32 data;
 	__asm__ volatile("ldr\t%0, [%1]" : "=l"(data) : "l"(addr));

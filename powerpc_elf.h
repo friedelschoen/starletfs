@@ -12,6 +12,8 @@ Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
 #ifndef __POWERPC_ELF_H__
 #define __POWERPC_ELF_H__
 
+#include "types.h"
+
 int powerpc_boot_file(const char *path);
 int powerpc_boot_mem(const u8 *addr, u32 len);
 

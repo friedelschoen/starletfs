@@ -14,7 +14,6 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 #include "gpio.h"
 #include "hollywood.h"
 #include "start.h"
-#include "types.h"
 #include "vsprintf.h"
 
 #include <stdarg.h>

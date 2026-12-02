@@ -12,6 +12,7 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 */
 
 #include "boot2.h"
+#include "bootstatus.h"
 #include "crypto.h"
 #include "exception.h"
 #include "ff.h"
@@ -94,12 +95,13 @@ u32 _main(void *base) {
 	res = powerpc_boot_file(PPC_BOOT_FILE);
 	if (res < 0) {
 		gecko_printf("Failed to boot PPC: %d\n", res);
-		gecko_printf("Booting System Menu\n");
-		vector = boot2_run(1, 2);
-		goto shutdown;
+		// gecko_printf("Booting System Menu\n");
+		// vector = boot2_run(1, 2);
+		// goto shutdown;
 	}
 
 	gecko_printf("Going into IPC mainloop...\n");
+	bootstatus_set(BOOTSTATUS_READY);
 	vector = ipc_process_slow();
 	gecko_printf("IPC mainloop done!\n");
 	gecko_printf("Shutting down IPC...\n");

@@ -53,10 +53,12 @@ SECTIONS
 		__bss2_end = . ;
 	} >mem2
 	
-	.ipcinfo __mem2_area_end - 4 :
-	{
-		LONG(__ipc_info);
-	} >mem2	
+    .bootstrap __mem2_area_end - 8 :
+    {
+        __bootstatus = .;
+        LONG(0);
+        LONG(__ipc_info);
+    } >mem2	
 
 	.init :
 	{
