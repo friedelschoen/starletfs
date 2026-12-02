@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	inter-processor communications
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    inter-processor communications
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
@@ -12,22 +12,24 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
-#include <stdarg.h>
-#include "string.h"
-#include "types.h"
+#include "ipc.h"
+
+#include "boot2.h"
+#include "crypto.h"
+#include "gecko.h"
+#include "hollywood.h"
 #include "irq.h"
 #include "memory.h"
-#include "utils.h"
-#include "hollywood.h"
-#include "gecko.h"
-#include "ipc.h"
 #include "nand.h"
+#include "panic.h"
+#include "powerpc.h"
 #include "sdhc.h"
 #include "sdmmc.h"
-#include "crypto.h"
-#include "boot2.h"
-#include "powerpc.h"
-#include "panic.h"
+#include "string.h"
+#include "types.h"
+#include "utils.h"
+
+#include <stdarg.h>
 
 #define MINI_VERSION_MAJOR 1
 #define MINI_VERSION_MINOR 3
@@ -42,21 +44,21 @@ extern const char git_version[];
 // These defines are for the ARMCTRL regs
 // See http://wiibrew.org/wiki/Hardware/IPC
 
-#define		IPC_CTRL_Y1	0x01
-#define		IPC_CTRL_X2	0x02
-#define		IPC_CTRL_X1	0x04
-#define		IPC_CTRL_Y2	0x08
+#define IPC_CTRL_Y1 0x01
+#define IPC_CTRL_X2 0x02
+#define IPC_CTRL_X1 0x04
+#define IPC_CTRL_Y2 0x08
 
-#define		IPC_CTRL_IX1	0x10
-#define		IPC_CTRL_IX2	0x20
+#define IPC_CTRL_IX1 0x10
+#define IPC_CTRL_IX2 0x20
 
 // Our definitions for this IPC interface
-#define		IPC_CTRL_OUT	IPC_CTRL_Y1
-#define		IPC_CTRL_IN	IPC_CTRL_X1
-#define		IPC_CTRL_IRQ_IN	IPC_CTRL_IX1
+#define IPC_CTRL_OUT    IPC_CTRL_Y1
+#define IPC_CTRL_IN     IPC_CTRL_X1
+#define IPC_CTRL_IRQ_IN IPC_CTRL_IX1
 
 // reset both flags (X* for ARM and Y* for PPC)
-#define		IPC_CTRL_RESET	0x06
+#define IPC_CTRL_RESET 0x06
 
 const ipc_infohdr __ipc_info ALIGNED(32) MEM2_RODATA = {
 	.magic = "IPC",
@@ -74,69 +76,62 @@ static vu16 slow_queue_tail;
 static u16 in_head;
 static u16 out_tail;
 
-static inline void poke_outtail(u16 num)
-{
+static inline void poke_outtail(u16 num) {
 	mask32(HW_IPC_ARMMSG, 0xFFFF, num);
 }
 
-static inline void poke_inhead(u16 num)
-{
-	mask32(HW_IPC_ARMMSG, 0xFFFF0000, num<<16);
+static inline void poke_inhead(u16 num) {
+	mask32(HW_IPC_ARMMSG, 0xFFFF0000, num << 16);
 }
 
-static inline u16 peek_intail(void)
-{
+static inline u16 peek_intail(void) {
 	return read32(HW_IPC_PPCMSG) & 0xFFFF;
 }
 
-static inline u16 peek_outhead(void)
-{
+static inline u16 peek_outhead(void) {
 	return read32(HW_IPC_PPCMSG) >> 16;
 }
 
-void ipc_post(u32 code, u32 tag, u32 num_args, ...)
-{
+void ipc_post(u32 code, u32 tag, u32 num_args, ...) {
 	int arg = 0;
 	va_list ap;
 	u32 cookie = irq_kill();
 
-	if(peek_outhead() == ((out_tail + 1)&(IPC_OUT_SIZE-1))) {
+	if (peek_outhead() == ((out_tail + 1) & (IPC_OUT_SIZE - 1))) {
 		gecko_printf("IPC: out queue full, PPC slow/dead/flooded\n");
-		while(peek_outhead() == ((out_tail + 1)&(IPC_OUT_SIZE-1)));
+		while (peek_outhead() == ((out_tail + 1) & (IPC_OUT_SIZE - 1)));
 	}
 	out_queue[out_tail].code = code;
 	out_queue[out_tail].tag = tag;
-	if(num_args) {
+	if (num_args) {
 		va_start(ap, num_args);
-		while(num_args--) {
+		while (num_args--) {
 			out_queue[out_tail].args[arg++] = va_arg(ap, u32);
 		}
 		va_end(ap);
 	}
-	dc_flush_block_fast((void*)&out_queue[out_tail]);
-	out_tail = (out_tail+1)&(IPC_OUT_SIZE-1);
+	dc_flush_block_fast((void *) &out_queue[out_tail]);
+	out_tail = (out_tail + 1) & (IPC_OUT_SIZE - 1);
 	poke_outtail(out_tail);
 	write32(HW_IPC_ARMCTRL, IPC_CTRL_IRQ_IN | IPC_CTRL_OUT);
 
 	irq_restore(cookie);
 }
 
-void ipc_flush(void)
-{
-	while(peek_outhead() != out_tail);
+void ipc_flush(void) {
+	while (peek_outhead() != out_tail);
 }
 
-static u32 process_slow(volatile ipc_request *req)
-{
-	//gecko_printf("IPC: process slow_queue @ %p\n",req);
+static u32 process_slow(volatile ipc_request *req) {
+	// gecko_printf("IPC: process slow_queue @ %p\n",req);
 
-	//gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
+	// gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
 	//	req->args[0], req->args[1], req->args[2], req->args[3], req->args[4], req->args[5]);
 
-	switch(req->device) {
+	switch (req->device) {
 		case IPC_DEV_SYS:
-			switch(req->req) {
-				case IPC_SYS_PING: //PING can be both slow and fast for testing purposes
+			switch (req->req) {
+				case IPC_SYS_PING:    // PING can be both slow and fast for testing purposes
 					ipc_post(req->code, req->tag, 0);
 					break;
 				case IPC_SYS_JUMP:
@@ -145,8 +140,8 @@ static u32 process_slow(volatile ipc_request *req)
 					ipc_post(req->code, req->tag, 1, MINI_VERSION_MAJOR << 16 | MINI_VERSION_MINOR);
 					break;
 				case IPC_SYS_GETGITS:
-					strlcpy((char *)req->args[0], git_version, 32);
-					dc_flushrange((void *)req->args[0], 32);
+					strlcpy((char *) req->args[0], git_version, 32);
+					dc_flushrange((void *) req->args[0], 32);
 					ipc_post(req->code, req->tag, 0);
 					break;
 				default:
@@ -181,12 +176,11 @@ static u32 process_slow(volatile ipc_request *req)
 	return 0;
 }
 
-void ipc_enqueue_slow(u8 device, u16 req, u32 num_args, ...)
-{
+void ipc_enqueue_slow(u8 device, u16 req, u32 num_args, ...) {
 	int arg = 0;
 	va_list ap;
 
-	if(slow_queue_head == ((slow_queue_tail + 1)&(IPC_SLOW_SIZE-1))) {
+	if (slow_queue_head == ((slow_queue_tail + 1) & (IPC_SLOW_SIZE - 1))) {
 		gecko_printf("IPC: Slowqueue overrun\n");
 		panic2(0, PANIC_IPCOVF);
 	}
@@ -196,32 +190,31 @@ void ipc_enqueue_slow(u8 device, u16 req, u32 num_args, ...)
 	slow_queue[slow_queue_tail].req = req;
 	slow_queue[slow_queue_tail].tag = 0;
 
-	if(num_args) {
+	if (num_args) {
 		va_start(ap, num_args);
-		while(num_args--)
+		while (num_args--)
 			slow_queue[slow_queue_tail].args[arg++] = va_arg(ap, u32);
 		va_end(ap);
 	}
 
-	slow_queue_tail = (slow_queue_tail+1)&(IPC_SLOW_SIZE-1);
+	slow_queue_tail = (slow_queue_tail + 1) & (IPC_SLOW_SIZE - 1);
 }
 
-static void process_in(void)
-{
+static void process_in(void) {
 	volatile ipc_request *req = &in_queue[in_head];
 
-	//gecko_printf("IPC: process in %d @ %p\n",in_head,req);
+	// gecko_printf("IPC: process in %d @ %p\n",in_head,req);
 
-	dc_inval_block_fast((void*)req);
+	dc_inval_block_fast((void *) req);
 
-	//gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
+	// gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
 	//	req->args[0], req->args[1], req->args[2], req->args[3], req->args[4], req->args[5]);
 
-	if(req->flags & IPC_FAST) {
-		switch(req->device) {
+	if (req->flags & IPC_FAST) {
+		switch (req->device) {
 			case IPC_DEV_SYS:
 				// handle fast SYS requests here
-				switch(req->req) {
+				switch (req->req) {
 					case IPC_SYS_PING:
 						ipc_post(req->code, req->tag, 0);
 						break;
@@ -280,34 +273,32 @@ static void process_in(void)
 				break;
 		}
 	} else {
-		if(slow_queue_head == ((slow_queue_tail + 1)&(IPC_SLOW_SIZE-1))) {
+		if (slow_queue_head == ((slow_queue_tail + 1) & (IPC_SLOW_SIZE - 1))) {
 			gecko_printf("IPC: Slowqueue overrun\n");
 			panic2(0, PANIC_IPCOVF);
 		}
 
 		slow_queue[slow_queue_tail] = *req;
-		slow_queue_tail = (slow_queue_tail+1)&(IPC_SLOW_SIZE-1);
+		slow_queue_tail = (slow_queue_tail + 1) & (IPC_SLOW_SIZE - 1);
 	}
 }
 
-void ipc_irq(void)
-{
+void ipc_irq(void) {
 	int donebell = 0;
-	while(read32(HW_IPC_ARMCTRL) & IPC_CTRL_IN) {
+	while (read32(HW_IPC_ARMCTRL) & IPC_CTRL_IN) {
 		write32(HW_IPC_ARMCTRL, IPC_CTRL_IRQ_IN | IPC_CTRL_IN);
-		while(peek_intail() != in_head) {
+		while (peek_intail() != in_head) {
 			process_in();
-			in_head = (in_head+1)&(IPC_IN_SIZE-1);
+			in_head = (in_head + 1) & (IPC_IN_SIZE - 1);
 			poke_inhead(in_head);
 		}
 		donebell++;
 	}
-	if(!donebell)
+	if (!donebell)
 		gecko_printf("IPC: IRQ but no bell!\n");
 }
 
-void ipc_initialize(void)
-{
+void ipc_initialize(void) {
 	write32(HW_IPC_ARMMSG, 0);
 	write32(HW_IPC_PPCMSG, 0);
 	write32(HW_IPC_PPCCTRL, IPC_CTRL_RESET);
@@ -320,37 +311,33 @@ void ipc_initialize(void)
 	write32(HW_IPC_ARMCTRL, IPC_CTRL_IRQ_IN);
 }
 
-void ipc_shutdown(void)
-{
+void ipc_shutdown(void) {
 	// Don't kill message registers so our PPC side doesn't get confused
-	//write32(HW_IPC_ARMMSG, 0);
-	//write32(HW_IPC_PPCMSG, 0);
+	// write32(HW_IPC_ARMMSG, 0);
+	// write32(HW_IPC_PPCMSG, 0);
 	// Do kill flags so Nintendo's SDK doesn't get confused
 	write32(HW_IPC_PPCCTRL, IPC_CTRL_RESET);
 	write32(HW_IPC_ARMCTRL, IPC_CTRL_RESET);
 	irq_disable(IRQ_IPC);
 }
 
-u32 ipc_process_slow(void)
-{
+u32 ipc_process_slow(void) {
 	u32 vector = 0;
 
 	while (!vector) {
 		while (!vector && (slow_queue_head != slow_queue_tail)) {
 			vector = process_slow(&slow_queue[slow_queue_head]);
-			slow_queue_head = (slow_queue_head+1)&(IPC_SLOW_SIZE-1);
+			slow_queue_head = (slow_queue_head + 1) & (IPC_SLOW_SIZE - 1);
 		}
 
-		if (!vector)
-		{
+		if (!vector) {
 			gecko_process();
 
 			u32 cookie = irq_kill();
-			if(slow_queue_head == slow_queue_tail)
+			if (slow_queue_head == slow_queue_tail)
 				irq_wait();
 			irq_restore(cookie);
 		}
 	}
 	return vector;
 }
-

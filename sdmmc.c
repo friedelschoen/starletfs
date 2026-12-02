@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	SD/MMC interface
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    SD/MMC interface
 
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 
@@ -9,19 +9,24 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 */
 
 #include "bsdtypes.h"
-#include "sdhc.h"
 #include "gecko.h"
+#include "memory.h"
+#include "sdhc.h"
 #include "string.h"
 #include "utils.h"
-#include "memory.h"
 
-//#define SDMMC_DEBUG
+// #define SDMMC_DEBUG
 
 #ifdef SDMMC_DEBUG
 static int sdmmcdebug = 0;
-#define DPRINTF(n,s)	do { if ((n) <= sdmmcdebug) gecko_printf s; } while (0)
+#	define DPRINTF(n, s)                          \
+		do {                                       \
+			if ((n) <= sdmmcdebug) gecko_printf s; \
+		} while (0)
 #else
-#define DPRINTF(n,s)	do {} while(0)
+#	define DPRINTF(n, s) \
+		do {              \
+		} while (0)
 #endif
 
 struct sdmmc_card {
@@ -29,7 +34,7 @@ struct sdmmc_card {
 	int inserted;
 	int sdhc_blockmode;
 	int selected;
-	int new_card; // set to 1 everytime a new card is inserted
+	int new_card;    // set to 1 everytime a new card is inserted
 
 	u32 timeout;
 	u32 num_sectors;
@@ -43,8 +48,7 @@ static struct sdmmc_card card;
 static struct sdmmc_card card MEM2_BSS;
 #endif
 
-void sdmmc_attach(sdmmc_chipset_handle_t handle)
-{
+void sdmmc_attach(sdmmc_chipset_handle_t handle) {
 	memset(&card, 0, sizeof(card));
 
 	card.handle = handle;
@@ -62,7 +66,7 @@ void sdmmc_attach(sdmmc_chipset_handle_t handle)
 void sdmmc_abort(void) {
 	struct sdmmc_command cmd;
 	gecko_printf("abortion kthx\n");
-	
+
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = MMC_STOP_TRANSMISSION;
 	cmd.c_arg = 0;
@@ -70,8 +74,7 @@ void sdmmc_abort(void) {
 	sdhc_exec_command(card.handle, &cmd);
 }
 
-void sdmmc_needs_discover(void)
-{
+void sdmmc_needs_discover(void) {
 	struct sdmmc_command cmd;
 	u32 ocr;
 
@@ -84,7 +87,7 @@ void sdmmc_needs_discover(void)
 		card.inserted = 0;
 		return;
 	}
-	
+
 	DPRINTF(1, ("sdmmc: enabling power\n"));
 	if (sdhc_bus_power(card.handle, 1) != 0) {
 		gecko_printf("sdmmc: powerup failed for card\n");
@@ -129,7 +132,7 @@ void sdmmc_needs_discover(void)
 	int tries;
 	for (tries = 100; tries > 0; tries--) {
 		udelay(100000);
-	
+
 		memset(&cmd, 0, sizeof(cmd));
 		cmd.c_opcode = MMC_APP_CMD;
 		cmd.c_arg = 0;
@@ -138,7 +141,7 @@ void sdmmc_needs_discover(void)
 
 		if (cmd.c_error)
 			continue;
-	
+
 		memset(&cmd, 0, sizeof(cmd));
 		cmd.c_opcode = SD_APP_OP_COND;
 		cmd.c_arg = ocr;
@@ -148,7 +151,7 @@ void sdmmc_needs_discover(void)
 			continue;
 
 		DPRINTF(3, ("sdmmc: response for SEND_IF_COND: %08x\n",
-					MMC_R1(cmd.c_resp)));
+		            MMC_R1(cmd.c_resp)));
 		if (ISSET(MMC_R1(cmd.c_resp), MMC_OCR_MEM_READY))
 			break;
 	}
@@ -162,7 +165,7 @@ void sdmmc_needs_discover(void)
 	else
 		card.sdhc_blockmode = 0;
 	DPRINTF(2, ("sdmmc: SDHC: %d\n", card.sdhc_blockmode));
-	
+
 	u8 *resp;
 	DPRINTF(2, ("sdmmc: MMC_ALL_SEND_CID\n"));
 	memset(&cmd, 0, sizeof(cmd));
@@ -176,11 +179,11 @@ void sdmmc_needs_discover(void)
 	}
 
 	card.cid = MMC_R1(cmd.c_resp);
-	resp = (u8 *)cmd.c_resp;
-	gecko_printf("CID: mid=%02x name='%c%c%c%c%c%c%c' prv=%d.%d psn=%02x%02x%02x%02x mdt=%d/%d\n", resp[14], 
-		resp[13],resp[12],resp[11],resp[10],resp[9],resp[8],resp[7], resp[6], resp[5] >> 4, resp[5] & 0xf, 
-		resp[4], resp[3], resp[2], resp[0] & 0xf, 2000 + (resp[0] >> 4));
-		
+	resp = (u8 *) cmd.c_resp;
+	gecko_printf("CID: mid=%02x name='%c%c%c%c%c%c%c' prv=%d.%d psn=%02x%02x%02x%02x mdt=%d/%d\n", resp[14],
+	             resp[13], resp[12], resp[11], resp[10], resp[9], resp[8], resp[7], resp[6], resp[5] >> 4, resp[5] & 0xf,
+	             resp[4], resp[3], resp[2], resp[0] & 0xf, 2000 + (resp[0] >> 4));
+
 	DPRINTF(2, ("sdmmc: SD_SEND_RELATIVE_ADDRESS\n"));
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = SD_SEND_RELATIVE_ADDR;
@@ -192,7 +195,7 @@ void sdmmc_needs_discover(void)
 		goto out_clock;
 	}
 
-	card.rca = MMC_R1(cmd.c_resp)>>16;
+	card.rca = MMC_R1(cmd.c_resp) >> 16;
 	DPRINTF(2, ("sdmmc: rca: %08x\n", card.rca));
 
 	card.selected = 0;
@@ -200,7 +203,7 @@ void sdmmc_needs_discover(void)
 
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = MMC_SEND_CSD;
-	cmd.c_arg = ((u32)card.rca)<<16;
+	cmd.c_arg = ((u32) card.rca) << 16;
 	cmd.c_flags = SCF_RSP_R2;
 	sdhc_exec_command(card.handle, &cmd);
 	if (cmd.c_error) {
@@ -208,34 +211,33 @@ void sdmmc_needs_discover(void)
 		goto out_power;
 	}
 
-	resp = (u8 *)cmd.c_resp;
+	resp = (u8 *) cmd.c_resp;
 
 	int i;
 	gecko_printf("csd: ");
-	for(i=15; i>=0; i--) gecko_printf("%02x ", (u32) resp[i]);
+	for (i = 15; i >= 0; i--) gecko_printf("%02x ", (u32) resp[i]);
 	gecko_printf("\n");
 
-	if (resp[13] == 0xe) { // sdhc
+	if (resp[13] == 0xe) {    // sdhc
 		unsigned int c_size = resp[7] << 16 | resp[6] << 8 | resp[5];
-		gecko_printf("sdmmc: sdhc mode, c_size=%u, card size = %uk\n", c_size, (c_size + 1)* 512);
-		card.timeout = 250 * 1000000; // spec says read timeout is 100ms and write/erase timeout is 250ms
-		card.num_sectors = (c_size + 1) * 1024; // number of 512-byte sectors
-	}
-	else {
+		gecko_printf("sdmmc: sdhc mode, c_size=%u, card size = %uk\n", c_size, (c_size + 1) * 512);
+		card.timeout = 250 * 1000000;              // spec says read timeout is 100ms and write/erase timeout is 250ms
+		card.num_sectors = (c_size + 1) * 1024;    // number of 512-byte sectors
+	} else {
 		unsigned int taac, nsac, read_bl_len, c_size, c_size_mult;
 		taac = resp[13];
 		nsac = resp[12];
 		read_bl_len = resp[9] & 0xF;
-		
+
 		c_size = (resp[8] & 3) << 10;
 		c_size |= (resp[7] << 2);
 		c_size |= (resp[6] >> 6);
 		c_size_mult = (resp[5] & 3) << 1;
 		c_size_mult |= resp[4] >> 7;
 		gecko_printf("taac=%u nsac=%u read_bl_len=%u c_size=%u c_size_mult=%u card size=%u bytes\n",
-			taac, nsac, read_bl_len, c_size, c_size_mult, (c_size + 1) * (4 << c_size_mult) * (1 << read_bl_len));
-		static const unsigned int time_unit[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000};
-		static const unsigned int time_value[] = {1, 10, 12, 13, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80}; // must div by 10
+		             taac, nsac, read_bl_len, c_size, c_size_mult, (c_size + 1) * (4 << c_size_mult) * (1 << read_bl_len));
+		static const unsigned int time_unit[] = { 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000 };
+		static const unsigned int time_value[] = { 1, 10, 12, 13, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80 };    // must div by 10
 		card.timeout = time_unit[taac & 7] * time_value[(taac >> 3) & 0xf] / 10;
 		gecko_printf("calculated timeout =  %uns\n", card.timeout);
 		card.num_sectors = (c_size + 1) * (4 << c_size_mult) * (1 << read_bl_len) / 512;
@@ -265,20 +267,19 @@ out:
 }
 
 
-int sdmmc_select(void)
-{
+int sdmmc_select(void) {
 	struct sdmmc_command cmd;
 
 	DPRINTF(2, ("sdmmc: MMC_SELECT_CARD\n"));
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = MMC_SELECT_CARD;
-	cmd.c_arg = ((u32)card.rca)<<16;
+	cmd.c_arg = ((u32) card.rca) << 16;
 	cmd.c_flags = SCF_RSP_R1B;
 	sdhc_exec_command(card.handle, &cmd);
 	gecko_printf("%s: resp=%x\n", __FUNCTION__, MMC_R1(cmd.c_resp));
-//	sdhc_dump_regs(card.handle);
-	
-//	gecko_printf("present state = %x\n", HREAD4(hp, SDHC_PRESENT_STATE));
+	//	sdhc_dump_regs(card.handle);
+
+	//	gecko_printf("present state = %x\n", HREAD4(hp, SDHC_PRESENT_STATE));
 	if (cmd.c_error) {
 		gecko_printf("sdmmc: MMC_SELECT card failed with %d.\n", cmd.c_error);
 		return -1;
@@ -288,8 +289,7 @@ int sdmmc_select(void)
 	return 0;
 }
 
-int sdmmc_check_card(void)
-{
+int sdmmc_check_card(void) {
 	if (card.inserted == 0)
 		return SDMMC_NO_CARD;
 
@@ -299,8 +299,7 @@ int sdmmc_check_card(void)
 	return SDMMC_INSERTED;
 }
 
-int sdmmc_ack_card(void)
-{
+int sdmmc_ack_card(void) {
 	if (card.new_card == 1) {
 		card.new_card = 0;
 		return 0;
@@ -309,11 +308,10 @@ int sdmmc_ack_card(void)
 	return -1;
 }
 
-int sdmmc_read(u32 blk_start, u32 blk_count, void *data)
-{
+int sdmmc_read(u32 blk_start, u32 blk_count, void *data) {
 	struct sdmmc_command cmd;
 
-//	gecko_printf("%s(%u, %u, %p)\n", __FUNCTION__, blk_start, blk_count, data);
+	//	gecko_printf("%s(%u, %u, %p)\n", __FUNCTION__, blk_start, blk_count, data);
 	if (card.inserted == 0) {
 		gecko_printf("sdmmc: READ: no card inserted.\n");
 		return -1;
@@ -354,8 +352,7 @@ int sdmmc_read(u32 blk_start, u32 blk_count, void *data)
 }
 
 #ifndef LOADER
-int sdmmc_write(u32 blk_start, u32 blk_count, void *data)
-{
+int sdmmc_write(u32 blk_start, u32 blk_count, void *data) {
 	struct sdmmc_command cmd;
 
 	if (card.inserted == 0) {
@@ -397,8 +394,7 @@ int sdmmc_write(u32 blk_start, u32 blk_count, void *data)
 	return 0;
 }
 
-int sdmmc_get_sectors(void)
-{
+int sdmmc_get_sectors(void) {
 	if (card.inserted == 0) {
 		gecko_printf("sdmmc: READ: no card inserted.\n");
 		return -1;
@@ -409,41 +405,40 @@ int sdmmc_get_sectors(void)
 		return -1;
 	}
 
-//	sdhc_error(sdhci->reg_base, "num sectors = %u", sdhci->num_sectors);
-	
+	//	sdhc_error(sdhci->reg_base, "num sectors = %u", sdhci->num_sectors);
+
 	return card.num_sectors;
 }
 #endif
 
 #ifdef CAN_HAZ_IPC
-void sdmmc_ipc(volatile ipc_request *req)
-{
+void sdmmc_ipc(volatile ipc_request *req) {
 	int ret;
 	switch (req->req) {
-	case IPC_SDMMC_ACK:
-		ret = sdmmc_ack_card();
-		ipc_post(req->code, req->tag, 1, ret);
-		break;
-	case IPC_SDMMC_READ:
-		ret = sdmmc_read(req->args[0], req->args[1], (void *)req->args[2]);
-		dc_flushrange((void *)req->args[2],
-				req->args[1]*SDMMC_DEFAULT_BLOCKLEN);
-		ipc_post(req->code, req->tag, 1, ret);
-		break;
-	case IPC_SDMMC_WRITE:
-		dc_invalidaterange((void *)req->args[2],
-				req->args[1]*SDMMC_DEFAULT_BLOCKLEN);
-		ret = sdmmc_write(req->args[0],	req->args[1], (void *)req->args[2]);
-		ipc_post(req->code, req->tag, 1, ret);
-		break;
-	case IPC_SDMMC_STATE:
-		ipc_post(req->code, req->tag, 1,
-				sdmmc_check_card());
-		break;
-	case IPC_SDMMC_SIZE:
-		ipc_post(req->code, req->tag, 1,
-				sdmmc_get_sectors());
-		break;
+		case IPC_SDMMC_ACK:
+			ret = sdmmc_ack_card();
+			ipc_post(req->code, req->tag, 1, ret);
+			break;
+		case IPC_SDMMC_READ:
+			ret = sdmmc_read(req->args[0], req->args[1], (void *) req->args[2]);
+			dc_flushrange((void *) req->args[2],
+			              req->args[1] * SDMMC_DEFAULT_BLOCKLEN);
+			ipc_post(req->code, req->tag, 1, ret);
+			break;
+		case IPC_SDMMC_WRITE:
+			dc_invalidaterange((void *) req->args[2],
+			                   req->args[1] * SDMMC_DEFAULT_BLOCKLEN);
+			ret = sdmmc_write(req->args[0], req->args[1], (void *) req->args[2]);
+			ipc_post(req->code, req->tag, 1, ret);
+			break;
+		case IPC_SDMMC_STATE:
+			ipc_post(req->code, req->tag, 1,
+			         sdmmc_check_card());
+			break;
+		case IPC_SDMMC_SIZE:
+			ipc_post(req->code, req->tag, 1,
+			         sdmmc_get_sectors());
+			break;
 	}
 }
 #endif

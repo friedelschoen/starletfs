@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	PowerPC ELF file loading
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    PowerPC ELF file loading
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
@@ -9,23 +9,24 @@ Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
-#include "types.h"
-#include "powerpc.h"
-#include "hollywood.h"
-#include "utils.h"
-#include "start.h"
-#include "gecko.h"
-#include "ff.h"
 #include "powerpc_elf.h"
+
 #include "elf.h"
+#include "ff.h"
+#include "gecko.h"
+#include "hollywood.h"
 #include "memory.h"
+#include "powerpc.h"
+#include "start.h"
 #include "string.h"
+#include "types.h"
+#include "utils.h"
 
 extern u8 __mem2_area_start[];
 
-#define PPC_MEM1_END	(0x017fffff)
-#define PPC_MEM2_START	(0x10000000)
-#define PPC_MEM2_END	((u32) __mem2_area_start)
+#define PPC_MEM1_END   (0x017fffff)
+#define PPC_MEM2_START (0x10000000)
+#define PPC_MEM2_END   ((u32) __mem2_area_start)
 
 #define PHDR_MAX 10
 
@@ -41,14 +42,14 @@ static int _check_physaddr(u32 addr) {
 
 static int _check_physrange(u32 addr, u32 len) {
 	switch (_check_physaddr(addr)) {
-	case 1:
-		if ((addr + len) < PPC_MEM1_END)
-			return 1;
-		break;
-	case 2:
-		if ((addr + len) < PPC_MEM2_END)
-			return 2;
-		break;
+		case 1:
+			if ((addr + len) < PPC_MEM1_END)
+				return 1;
+			break;
+		case 2:
+			if ((addr + len) < PPC_MEM2_END)
+				return 2;
+			break;
 	}
 
 	return -1;
@@ -57,8 +58,7 @@ static int _check_physrange(u32 addr, u32 len) {
 static Elf32_Ehdr elfhdr;
 static Elf32_Phdr phdrs[PHDR_MAX];
 
-int powerpc_boot_file(const char *path)
-{
+int powerpc_boot_file(const char *path) {
 	u32 read;
 	FIL fd;
 	FRESULT fres;
@@ -68,15 +68,17 @@ int powerpc_boot_file(const char *path)
 		return -fres;
 
 	fres = f_read(&fd, &elfhdr, sizeof(elfhdr), &read);
-	
+
 	if (fres != FR_OK)
 		return -fres;
 
 	if (read != sizeof(elfhdr))
 		return -100;
 
-	if (memcmp("\x7F" "ELF\x01\x02\x01\x00\x00",elfhdr.e_ident,9)) {
-		gecko_printf("Invalid ELF header! 0x%02x 0x%02x 0x%02x 0x%02x\n",elfhdr.e_ident[0], elfhdr.e_ident[1], elfhdr.e_ident[2], elfhdr.e_ident[3]);
+	if (memcmp("\x7F"
+	           "ELF\x01\x02\x01\x00\x00",
+	           elfhdr.e_ident, 9)) {
+		gecko_printf("Invalid ELF header! 0x%02x 0x%02x 0x%02x 0x%02x\n", elfhdr.e_ident[0], elfhdr.e_ident[1], elfhdr.e_ident[2], elfhdr.e_ident[3]);
 		return -101;
 	}
 
@@ -99,11 +101,11 @@ int powerpc_boot_file(const char *path)
 	if (fres != FR_OK)
 		return -fres;
 
-	fres = f_read(&fd, phdrs, sizeof(phdrs[0])*elfhdr.e_phnum, &read);
+	fres = f_read(&fd, phdrs, sizeof(phdrs[0]) * elfhdr.e_phnum, &read);
 	if (fres != FR_OK)
 		return -fres;
 
-	if (read != sizeof(phdrs[0])*elfhdr.e_phnum)
+	if (read != sizeof(phdrs[0]) * elfhdr.e_phnum)
 		return -105;
 
 	u16 count = elfhdr.e_phnum;
@@ -117,7 +119,7 @@ int powerpc_boot_file(const char *path)
 		} else {
 			if (_check_physrange(phdr->p_paddr, phdr->p_memsz) < 0) {
 				gecko_printf("PHDR out of bounds [0x%08x...0x%08x]\n",
-								phdr->p_paddr, phdr->p_paddr + phdr->p_memsz);
+				             phdr->p_paddr, phdr->p_paddr + phdr->p_memsz);
 				return -106;
 			}
 
@@ -146,17 +148,18 @@ int powerpc_boot_file(const char *path)
 	return 0;
 }
 
-int powerpc_boot_mem(const u8 *addr, u32 len)
-{
+int powerpc_boot_mem(const u8 *addr, u32 len) {
 	if (len < sizeof(Elf32_Ehdr))
 		return -100;
 
 	Elf32_Ehdr *ehdr = (Elf32_Ehdr *) addr;
 
-	if (memcmp("\x7F" "ELF\x01\x02\x01\x00\x00", ehdr->e_ident, 9)) {
+	if (memcmp("\x7F"
+	           "ELF\x01\x02\x01\x00\x00",
+	           ehdr->e_ident, 9)) {
 		gecko_printf("Invalid ELF header! 0x%02x 0x%02x 0x%02x 0x%02x\n",
-						ehdr->e_ident[0], ehdr->e_ident[1],
-						ehdr->e_ident[2], ehdr->e_ident[3]);
+		             ehdr->e_ident[0], ehdr->e_ident[1],
+		             ehdr->e_ident[2], ehdr->e_ident[3]);
 		return -101;
 	}
 
@@ -172,7 +175,7 @@ int powerpc_boot_mem(const u8 *addr, u32 len)
 
 	if (ehdr->e_phnum > PHDR_MAX) {
 		gecko_printf("ELF has too many (%d) program headers!\n",
-						ehdr->e_phnum);
+		             ehdr->e_phnum);
 		return -104;
 	}
 
@@ -193,13 +196,13 @@ int powerpc_boot_mem(const u8 *addr, u32 len)
 		} else {
 			if (_check_physrange(phdr->p_paddr, phdr->p_memsz) < 0) {
 				gecko_printf("PHDR out of bounds [0x%08x...0x%08x]\n",
-								phdr->p_paddr, phdr->p_paddr + phdr->p_memsz);
+				             phdr->p_paddr, phdr->p_paddr + phdr->p_memsz);
 				return -106;
 			}
 
 			gecko_printf("LOAD 0x%x @0x%08x [0x%x]\n", phdr->p_offset, phdr->p_paddr, phdr->p_filesz);
 			memcpy((void *) phdr->p_paddr, &addr[phdr->p_offset],
-					phdr->p_filesz);
+			       phdr->p_filesz);
 		}
 		phdr++;
 	}
@@ -213,4 +216,3 @@ int powerpc_boot_mem(const u8 *addr, u32 len)
 
 	return 0;
 }
-

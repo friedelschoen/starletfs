@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	SEEPROM support
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    SEEPROM support
 
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 
@@ -14,4 +14,3 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 int seeprom_read(void *dst, int offset, int size);
 
 #endif
-

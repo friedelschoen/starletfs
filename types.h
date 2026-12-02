@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	types, memory areas, etc
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    types, memory areas, etc
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 
@@ -33,29 +33,30 @@ typedef volatile signed long long vs64;
 
 typedef s32 size_t;
 
-#define NULL ((void *)0)
+#define NULL ((void *) 0)
 
-#define MEM2_BSS __attribute__ ((section (".bss.mem2")))
-#define MEM2_DATA __attribute__ ((section (".data.mem2")))
-#define MEM2_RODATA __attribute__ ((section (".rodata.mem2")))
-#define ALIGNED(x) __attribute__((aligned(x)))
+#define MEM2_BSS    __attribute__((section(".bss.mem2")))
+#define MEM2_DATA   __attribute__((section(".data.mem2")))
+#define MEM2_RODATA __attribute__((section(".rodata.mem2")))
+#define ALIGNED(x)  __attribute__((aligned(x)))
 
-#define STACK_ALIGN(type, name, cnt, alignment)         \
-	u8 _al__##name[((sizeof(type)*(cnt)) + (alignment) + \
-	(((sizeof(type)*(cnt))%(alignment)) > 0 ? ((alignment) - \
-	((sizeof(type)*(cnt))%(alignment))) : 0))]; \
-	type *name = (type*)(((u32)(_al__##name)) + ((alignment) - (( \
-	(u32)(_al__##name))&((alignment)-1))))
+#define STACK_ALIGN(type, name, cnt, alignment)                                                            \
+	u8 _al__##name[((sizeof(type) * (cnt)) + (alignment) +                                                 \
+	                (((sizeof(type) * (cnt)) % (alignment)) > 0 ? ((alignment) -                           \
+	                                                               ((sizeof(type) * (cnt)) % (alignment))) \
+	                                                            : 0))];                                    \
+	type *name = (type *) (((u32) (_al__##name)) + ((alignment) - ((                                       \
+	                                                                   (u32) (_al__##name)) &              \
+	                                                               ((alignment) - 1))))
 
 
-#define INT_MAX ((int)0x7fffffff)
-#define UINT_MAX ((unsigned int)0xffffffff)
+#define INT_MAX  ((int) 0x7fffffff)
+#define UINT_MAX ((unsigned int) 0xffffffff)
 
-#define LONG_MAX INT_MAX
+#define LONG_MAX  INT_MAX
 #define ULONG_MAX UINT_MAX
 
-#define LLONG_MAX ((long long)0x7fffffffffffffff)
-#define ULLONG_MAX ((unsigned long long)0xffffffffffffffff)
+#define LLONG_MAX  ((long long) 0x7fffffffffffffff)
+#define ULLONG_MAX ((unsigned long long) 0xffffffffffffffff)
 
 #endif
-

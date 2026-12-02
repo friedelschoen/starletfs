@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	glue layer for FatFs
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    glue layer for FatFs
 
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
@@ -10,17 +10,18 @@ Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 */
 
 #include "diskio.h"
-#include "string.h"
+
 #include "sdmmc.h"
+#include "string.h"
 
 #ifndef MEM2_BSS
-#define MEM2_BSS
+#	define MEM2_BSS
 #endif
 
 static u8 buffer[512] MEM2_BSS ALIGNED(32);
 
 // Initialize a Drive
-DSTATUS disk_initialize (BYTE drv) {
+DSTATUS disk_initialize(BYTE drv) {
 	if (sdmmc_check_card() == SDMMC_NO_CARD)
 		return STA_NOINIT;
 
@@ -29,8 +30,8 @@ DSTATUS disk_initialize (BYTE drv) {
 }
 
 // Return Disk Status
-DSTATUS disk_status (BYTE drv) {
-	(void)drv;
+DSTATUS disk_status(BYTE drv) {
+	(void) drv;
 	if (sdmmc_check_card() == SDMMC_INSERTED)
 		return 0;
 	else
@@ -38,11 +39,11 @@ DSTATUS disk_status (BYTE drv) {
 }
 
 // Read Sector(s)
-DRESULT disk_read (BYTE drv, BYTE *buff, DWORD sector, BYTE count) {
+DRESULT disk_read(BYTE drv, BYTE *buff, DWORD sector, BYTE count) {
 	int i;
-	(void)drv;
+	(void) drv;
 	for (i = 0; i < count; i++) {
-		if (sdmmc_read(sector+i, 1, buffer) != 0)
+		if (sdmmc_read(sector + i, 1, buffer) != 0)
 			return RES_ERROR;
 		memcpy(buff + i * 512, buffer, 512);
 	}
@@ -52,13 +53,13 @@ DRESULT disk_read (BYTE drv, BYTE *buff, DWORD sector, BYTE count) {
 
 // Write Sector(s)
 #if _READONLY == 0
-DRESULT disk_write (BYTE drv, const BYTE *buff, DWORD sector, BYTE count) {
+DRESULT disk_write(BYTE drv, const BYTE *buff, DWORD sector, BYTE count) {
 	int i;
 
 	for (i = 0; i < count; i++) {
 		memcpy(buffer, buff + i * 512, 512);
 
-		if(sdmmc_write(sector + i, 1, buffer) != 0)
+		if (sdmmc_write(sector + i, 1, buffer) != 0)
 			return RES_ERROR;
 	}
 
@@ -67,7 +68,7 @@ DRESULT disk_write (BYTE drv, const BYTE *buff, DWORD sector, BYTE count) {
 #endif /* _READONLY */
 
 #if _USE_IOCTL == 1
-DRESULT disk_ioctl (BYTE drv, BYTE ctrl, void *buff) {
+DRESULT disk_ioctl(BYTE drv, BYTE ctrl, void *buff) {
 	if (ctrl == CTRL_SYNC)
 		return RES_OK;
 

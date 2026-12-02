@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	BSD types compatibility layer for the SD host controller driver.
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    BSD types compatibility layer for the SD host controller driver.
 
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 
@@ -11,8 +11,8 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 #ifndef __BSDTYPES_H__
 #define __BSDTYPES_H__
 
-#include "types.h"
 #include "errno.h"
+#include "types.h"
 
 typedef u32 u_int;
 typedef u32 u_int32_t;
@@ -23,14 +23,13 @@ typedef u8 u_char;
 typedef u32 bus_space_tag_t;
 typedef u32 bus_space_handle_t;
 
-#define MIN(a, b) (((a)>(b))?(b):(a))
+#define MIN(a, b) (((a) > (b)) ? (b) : (a))
 
 #define wakeup(...)
 
 #define bzero(mem, size) memset(mem, 0, size)
 
 #define ISSET(var, mask) (((var) & (mask)) ? 1 : 0)
-#define SET(var, mask) ((var) |= (mask))
+#define SET(var, mask)   ((var) |= (mask))
 
 #endif
-

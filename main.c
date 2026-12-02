@@ -1,5 +1,5 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
 
 Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
@@ -11,35 +11,34 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
-#include "types.h"
-#include "utils.h"
-#include "start.h"
-#include "hollywood.h"
-#include "sdhc.h"
-#include "string.h"
-#include "memory.h"
-#include "gecko.h"
+#include "boot2.h"
+#include "crypto.h"
+#include "exception.h"
 #include "ff.h"
+#include "gecko.h"
+#include "git_version.h"
+#include "hollywood.h"
+#include "ipc.h"
+#include "irq.h"
+#include "memory.h"
+#include "nand.h"
 #include "panic.h"
 #include "powerpc_elf.h"
-#include "irq.h"
-#include "ipc.h"
-#include "exception.h"
-#include "crypto.h"
-#include "nand.h"
-#include "boot2.h"
-#include "git_version.h"
+#include "sdhc.h"
+#include "start.h"
+#include "string.h"
+#include "types.h"
+#include "utils.h"
 
 #define PPC_BOOT_FILE "/bootmii/ppcboot.elf"
 
 FATFS fatfs;
 
-u32 _main(void *base)
-{
+u32 _main(void *base) {
 	FRESULT fres;
 	int res;
 	u32 vector;
-	(void)base;
+	(void) base;
 
 	gecko_init();
 	gecko_printf("mini %s loading\n", git_version);
@@ -50,12 +49,12 @@ u32 _main(void *base)
 	mem_initialize();
 
 	gecko_printf("IOSflags: %08x %08x %08x\n",
-		read32(0xffffff00), read32(0xffffff04), read32(0xffffff08));
+	             read32(0xffffff00), read32(0xffffff04), read32(0xffffff08));
 	gecko_printf("          %08x %08x %08x\n",
-		read32(0xffffff0c), read32(0xffffff10), read32(0xffffff14));
+	             read32(0xffffff0c), read32(0xffffff10), read32(0xffffff14));
 
 	irq_initialize();
-//	irq_enable(IRQ_GPIO1B);
+	//	irq_enable(IRQ_GPIO1B);
 	irq_enable(IRQ_GPIO1);
 	irq_enable(IRQ_RESET);
 	irq_enable(IRQ_TIMER);
@@ -85,7 +84,7 @@ u32 _main(void *base)
 		goto shutdown;
 	}
 
-	if(fres != FR_OK) {
+	if (fres != FR_OK) {
 		gecko_printf("Error %d while trying to mount SD\n", fres);
 		panic2(0, PANIC_MOUNT);
 	}
@@ -93,7 +92,7 @@ u32 _main(void *base)
 	gecko_printf("Trying to boot:" PPC_BOOT_FILE "\n");
 
 	res = powerpc_boot_file(PPC_BOOT_FILE);
-	if(res < 0) {
+	if (res < 0) {
 		gecko_printf("Failed to boot PPC: %d\n", res);
 		gecko_printf("Booting System Menu\n");
 		vector = boot2_run(1, 2);
@@ -115,4 +114,3 @@ shutdown:
 	gecko_printf("Vectoring to 0x%08x...\n", vector);
 	return vector;
 }
-

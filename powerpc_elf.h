@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	PowerPC ELF file loading
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    PowerPC ELF file loading
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
@@ -16,4 +16,3 @@ int powerpc_boot_file(const char *path);
 int powerpc_boot_mem(const u8 *addr, u32 len);
 
 #endif
-

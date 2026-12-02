@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	crypto hardware support
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    crypto hardware support
 
 Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
@@ -13,8 +13,8 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 #ifndef __CRYPTO_H__
 #define __CRYPTO_H__
 
-#include "types.h"
 #include "ipc.h"
+#include "types.h"
 
 typedef struct
 {
@@ -22,19 +22,19 @@ typedef struct
 	u8 common_key[16];
 	u32 ng_id;
 	union {
-		 struct {
-			 u8 ng_priv[30];
-			 u8 _wtf1[18];
-		 };
-		 struct {
-			 u8 _wtf2[28];
-			 u8 nand_hmac[20];
-		 };
+		struct {
+			u8 ng_priv[30];
+			u8 _wtf1[18];
+		};
+		struct {
+			u8 _wtf2[28];
+			u8 nand_hmac[20];
+		};
 	};
 	u8 nand_key[16];
 	u8 rng_key[16];
 	u32 unk1;
-	u32 unk2; // 0x00000007
+	u32 unk2;    // 0x00000007
 } __attribute__((packed)) otp_t;
 
 typedef struct
@@ -79,4 +79,3 @@ void aes_decrypt(u8 *src, u8 *dst, u32 blocks, u8 keep_iv);
 void aes_ipc(volatile ipc_request *req);
 
 #endif
-

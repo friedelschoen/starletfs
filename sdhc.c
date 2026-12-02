@@ -20,46 +20,44 @@
  * Simplified Specification Version 1.00 (www.sdcard.com).
  */
 
-#include "bsdtypes.h"
-#include "sdmmc.h"
 #include "sdhc.h"
+
+#include "bsdtypes.h"
 #include "gecko.h"
-#include "string.h"
 #include "memory.h"
+#include "sdmmc.h"
+#include "string.h"
 #include "utils.h"
 
 #ifdef CAN_HAZ_IRQ
-#include "irq.h"
+#	include "irq.h"
 #endif
 
 #ifdef CAN_HAZ_IPC
-#include "ipc.h"
+#	include "ipc.h"
 #endif
 
 struct sdhc_host sc_host;
 
-//#define SDHC_DEBUG
+// #define SDHC_DEBUG
 
-#define SDHC_COMMAND_TIMEOUT	500
-#define SDHC_TRANSFER_TIMEOUT	5000
+#define SDHC_COMMAND_TIMEOUT  500
+#define SDHC_TRANSFER_TIMEOUT 5000
 
-#define sdhc_wait_intr(a,b,c) sdhc_wait_intr_debug(__func__, __LINE__, a, b, c)
+#define sdhc_wait_intr(a, b, c) sdhc_wait_intr_debug(__func__, __LINE__, a, b, c)
 
-static inline u32 bus_space_read_4(bus_space_handle_t ioh, u32 reg)
-{
+static inline u32 bus_space_read_4(bus_space_handle_t ioh, u32 reg) {
 	return read32(ioh + reg);
 }
 
-static inline u16 bus_space_read_2(bus_space_handle_t ioh, u32 reg)
-{
-	if(reg & 3)
+static inline u16 bus_space_read_2(bus_space_handle_t ioh, u32 reg) {
+	if (reg & 3)
 		return (read32((ioh + reg) & ~3) & 0xffff0000) >> 16;
 	else
 		return (read32(ioh + reg) & 0xffff);
 }
 
-static inline u8 bus_space_read_1(bus_space_handle_t ioh, u32 reg)
-{
+static inline u8 bus_space_read_1(bus_space_handle_t ioh, u32 reg) {
 	u32 mask;
 	u32 addr;
 	u8 shift;
@@ -71,21 +69,18 @@ static inline u8 bus_space_read_1(bus_space_handle_t ioh, u32 reg)
 	return (read32(addr & ~3) & mask) >> shift;
 }
 
-static inline void bus_space_write_4(bus_space_handle_t ioh, u32 r, u32 v)
-{
+static inline void bus_space_write_4(bus_space_handle_t ioh, u32 r, u32 v) {
 	write32(ioh + r, v);
 }
 
-static inline void bus_space_write_2(bus_space_handle_t ioh, u32 r, u16 v)
-{
-	if(r & 3)
+static inline void bus_space_write_2(bus_space_handle_t ioh, u32 r, u16 v) {
+	if (r & 3)
 		mask32((ioh + r) & ~3, 0xffff0000, v << 16);
 	else
-		mask32((ioh + r), 0xffff, ((u32)v));
+		mask32((ioh + r), 0xffff, ((u32) v));
 }
 
-static inline void bus_space_write_1(bus_space_handle_t ioh, u32 r, u8 v)
-{
+static inline void bus_space_write_1(bus_space_handle_t ioh, u32 r, u8 v) {
 	u32 mask;
 	u32 addr;
 	u8 shift;
@@ -98,53 +93,56 @@ static inline void bus_space_write_1(bus_space_handle_t ioh, u32 r, u8 v)
 }
 
 /* flag values */
-#define SHF_USE_DMA		0x0001
+#define SHF_USE_DMA 0x0001
 
-#define HREAD1(hp, reg)							\
+#define HREAD1(hp, reg) \
 	(bus_space_read_1((hp)->ioh, (reg)))
-#define HREAD2(hp, reg)							\
+#define HREAD2(hp, reg) \
 	(bus_space_read_2((hp)->ioh, (reg)))
-#define HREAD4(hp, reg)							\
+#define HREAD4(hp, reg) \
 	(bus_space_read_4((hp)->ioh, (reg)))
-#define HWRITE1(hp, reg, val)						\
+#define HWRITE1(hp, reg, val) \
 	bus_space_write_1((hp)->ioh, (reg), (val))
-#define HWRITE2(hp, reg, val)						\
+#define HWRITE2(hp, reg, val) \
 	bus_space_write_2((hp)->ioh, (reg), (val))
-#define HWRITE4(hp, reg, val)						\
+#define HWRITE4(hp, reg, val) \
 	bus_space_write_4((hp)->ioh, (reg), (val))
-#define HCLR1(hp, reg, bits)						\
+#define HCLR1(hp, reg, bits) \
 	HWRITE1((hp), (reg), HREAD1((hp), (reg)) & ~(bits))
-#define HCLR2(hp, reg, bits)						\
+#define HCLR2(hp, reg, bits) \
 	HWRITE2((hp), (reg), HREAD2((hp), (reg)) & ~(bits))
-#define HSET1(hp, reg, bits)						\
+#define HSET1(hp, reg, bits) \
 	HWRITE1((hp), (reg), HREAD1((hp), (reg)) | (bits))
-#define HSET2(hp, reg, bits)						\
+#define HSET2(hp, reg, bits) \
 	HWRITE2((hp), (reg), HREAD2((hp), (reg)) | (bits))
 
-int	sdhc_start_command(struct sdhc_host *, struct sdmmc_command *);
-int	sdhc_wait_state(struct sdhc_host *, u_int32_t, u_int32_t);
-int	sdhc_soft_reset(struct sdhc_host *, int);
+int sdhc_start_command(struct sdhc_host *, struct sdmmc_command *);
+int sdhc_wait_state(struct sdhc_host *, u_int32_t, u_int32_t);
+int sdhc_soft_reset(struct sdhc_host *, int);
 void sdhc_reset_intr_status(struct sdhc_host *hp);
-int	sdhc_wait_intr_debug(const char *func, int line, struct sdhc_host *, int, int);
-void	sdhc_transfer_data(struct sdhc_host *, struct sdmmc_command *);
-void	sdhc_read_data(struct sdhc_host *, u_char *, int);
-void	sdhc_write_data(struct sdhc_host *, u_char *, int);
-//#define SDHC_DEBUG 1
+int sdhc_wait_intr_debug(const char *func, int line, struct sdhc_host *, int, int);
+void sdhc_transfer_data(struct sdhc_host *, struct sdmmc_command *);
+void sdhc_read_data(struct sdhc_host *, u_char *, int);
+void sdhc_write_data(struct sdhc_host *, u_char *, int);
+// #define SDHC_DEBUG 1
 #ifdef SDHC_DEBUG
 int sdhcdebug = 0;
-#define DPRINTF(n,s)	do { if ((n) <= sdhcdebug) gecko_printf s; } while (0)
-void	sdhc_dump_regs(struct sdhc_host *);
+#	define DPRINTF(n, s)                         \
+		do {                                      \
+			if ((n) <= sdhcdebug) gecko_printf s; \
+		} while (0)
+void sdhc_dump_regs(struct sdhc_host *);
 #else
-#define DPRINTF(n,s)	do {} while(0)
+#	define DPRINTF(n, s) \
+		do {              \
+		} while (0)
 #endif
 
 /*
  * Called by attachment driver.  For each SD card slot there is one SD
  * host controller standard register set. (1.3)
  */
-int
-sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
-{
+int sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma) {
 	u_int32_t caps;
 	int error = 1;
 
@@ -154,13 +152,13 @@ sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
 	version = bus_space_read_2(ioh, SDHC_HOST_CTL_VERSION);
 	gecko_printf("sdhc: SD Host Specification/Vendor Version ");
 
-	switch(SDHC_SPEC_VERSION(version)) {
-	case 0x00:
-		gecko_printf("1.0/%u\n", SDHC_VENDOR_VERSION(version));
-		break;
-	default:
-		gecko_printf(">1.0/%u\n", SDHC_VENDOR_VERSION(version));
-		break;
+	switch (SDHC_SPEC_VERSION(version)) {
+		case 0x00:
+			gecko_printf("1.0/%u\n", SDHC_VENDOR_VERSION(version));
+			break;
+		default:
+			gecko_printf(">1.0/%u\n", SDHC_VENDOR_VERSION(version));
+			break;
 	}
 #endif
 
@@ -174,7 +172,7 @@ sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
 	/*
 	 * Reset the host controller and enable interrupts.
 	 */
-	(void)sdhc_host_reset(&sc_host);
+	(void) sdhc_host_reset(&sc_host);
 
 	/* Determine host capabilities. */
 	caps = HREAD4(&sc_host, SDHC_CAPABILITIES);
@@ -195,7 +193,7 @@ sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
 	} else if (sc_host.clkbase < 10000 || sc_host.clkbase > 63000) {
 		/* SDHC 1.0 supports only 10-63 MHz. */
 		gecko_printf("sdhc: base clock frequency out of range: %u MHz\n",
-		    sc_host.clkbase / 1000);
+		             sc_host.clkbase / 1000);
 		goto err;
 	}
 
@@ -211,7 +209,7 @@ sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
 	 * not invoke any chipset functions before it is attached.)
 	 */
 	sdmmc_attach(&sc_host);
-	
+
 	return 0;
 
 err:
@@ -222,11 +220,9 @@ err:
 /*
  * Shutdown hook established by or called from attachment driver.
  */
-void
-sdhc_shutdown(void)
-{
+void sdhc_shutdown(void) {
 	/* XXX chip locks up if we don't disable it before reboot. */
-	(void)sdhc_host_reset(&sc_host);
+	(void) sdhc_host_reset(&sc_host);
 }
 #endif
 
@@ -234,9 +230,7 @@ sdhc_shutdown(void)
  * Reset the host controller.  Called during initialization, when
  * cards are removed, upon resume, and during error recovery.
  */
-int
-sdhc_host_reset(struct sdhc_host *hp)
-{
+int sdhc_host_reset(struct sdhc_host *hp) {
 	u_int16_t imask;
 	int error;
 
@@ -249,7 +243,7 @@ sdhc_host_reset(struct sdhc_host *hp)
 	 */
 	if ((error = sdhc_soft_reset(hp, SDHC_RESET_ALL)) != 0) {
 		return (error);
-	}	
+	}
 
 	/* Set data timeout counter value to max for now. */
 	HWRITE1(hp, SDHC_TIMEOUT_CTL, SDHC_TIMEOUT_MAX);
@@ -274,27 +268,22 @@ sdhc_host_reset(struct sdhc_host *hp)
 /*
  * Return non-zero if the card is currently inserted.
  */
-int
-sdhc_card_detect(struct sdhc_host *hp)
-{
-	return ISSET(HREAD4(hp, SDHC_PRESENT_STATE), SDHC_CARD_INSERTED) ?
-	    1 : 0;
+int sdhc_card_detect(struct sdhc_host *hp) {
+	return ISSET(HREAD4(hp, SDHC_PRESENT_STATE), SDHC_CARD_INSERTED) ? 1 : 0;
 }
 
 /*
  * Set or change SD bus voltage and enable or disable SD bus power.
  * Return zero on success.
  */
-int
-sdhc_bus_power(struct sdhc_host *hp, u_int32_t ocr)
-{
+int sdhc_bus_power(struct sdhc_host *hp, u_int32_t ocr) {
 	gecko_printf("sdhc_bus_power(%u)\n", ocr);
 	/* Disable bus power before voltage change. */
 	HWRITE1(hp, SDHC_POWER_CTL, 0);
 
 	/* If power is disabled, reset the host and return now. */
 	if (ocr == 0) {
-		(void)sdhc_host_reset(hp);
+		(void) sdhc_host_reset(hp);
 		return 0;
 	}
 
@@ -302,8 +291,7 @@ sdhc_bus_power(struct sdhc_host *hp, u_int32_t ocr)
 	 * Enable bus power.  Wait at least 1 ms (or 74 clocks) plus
 	 * voltage ramp until power rises.
 	 */
-	HWRITE1(hp, SDHC_POWER_CTL, (SDHC_VOLTAGE_3_3V << SDHC_VOLTAGE_SHIFT) |
-	    SDHC_BUS_POWER);
+	HWRITE1(hp, SDHC_POWER_CTL, (SDHC_VOLTAGE_3_3V << SDHC_VOLTAGE_SHIFT) | SDHC_BUS_POWER);
 	udelay(10000);
 
 	/*
@@ -324,8 +312,7 @@ sdhc_bus_power(struct sdhc_host *hp, u_int32_t ocr)
  * for the CLOCK_CTL register to produce `freq' (KHz).
  */
 static int
-sdhc_clock_divisor(struct sdhc_host *hp, u_int freq)
-{
+sdhc_clock_divisor(struct sdhc_host *hp, u_int freq) {
 	int div;
 
 	for (div = 1; div <= 256; div *= 2)
@@ -339,9 +326,7 @@ sdhc_clock_divisor(struct sdhc_host *hp, u_int freq)
  * Set or change SDCLK frequency or disable the SD clock.
  * Return zero on success.
  */
-int
-sdhc_bus_clock(struct sdhc_host *hp, int freq)
-{
+int sdhc_bus_clock(struct sdhc_host *hp, int freq) {
 	int div;
 	int timo;
 
@@ -383,9 +368,7 @@ sdhc_bus_clock(struct sdhc_host *hp, int freq)
 	return 0;
 }
 
-void
-sdhc_card_intr_mask(struct sdhc_host *hp, int enable)
-{
+void sdhc_card_intr_mask(struct sdhc_host *hp, int enable) {
 	if (enable) {
 		HSET2(hp, SDHC_NINTR_STATUS_EN, SDHC_CARD_INTERRUPT);
 		HSET2(hp, SDHC_NINTR_SIGNAL_EN, SDHC_CARD_INTERRUPT);
@@ -395,31 +378,24 @@ sdhc_card_intr_mask(struct sdhc_host *hp, int enable)
 	}
 }
 
-void
-sdhc_card_intr_ack(struct sdhc_host *hp)
-{
+void sdhc_card_intr_ack(struct sdhc_host *hp) {
 	HSET2(hp, SDHC_NINTR_STATUS_EN, SDHC_CARD_INTERRUPT);
 }
 
-int
-sdhc_wait_state(struct sdhc_host *hp, u_int32_t mask, u_int32_t value)
-{
+int sdhc_wait_state(struct sdhc_host *hp, u_int32_t mask, u_int32_t value) {
 	u_int32_t state;
 	int timeout;
 
 	for (timeout = 500; timeout > 0; timeout--) {
-		if (((state = HREAD4(hp, SDHC_PRESENT_STATE)) & mask)
-		    == value)
+		if (((state = HREAD4(hp, SDHC_PRESENT_STATE)) & mask) == value)
 			return 0;
 		udelay(10000);
 	}
-	DPRINTF(0,("sdhc: timeout waiting for %x (state=%d)\n", value, state));
+	DPRINTF(0, ("sdhc: timeout waiting for %x (state=%d)\n", value, state));
 	return ETIMEDOUT;
 }
 
-void
-sdhc_exec_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
-{
+void sdhc_exec_command(struct sdhc_host *hp, struct sdmmc_command *cmd) {
 	int error;
 
 	if (cmd->c_datalen > 0)
@@ -454,13 +430,13 @@ sdhc_exec_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	if (!ISSET(status, SDHC_COMMAND_COMPLETE)) {
 		cmd->c_error = ETIMEDOUT;
 		gecko_printf("timeout dump: error_intr: 0x%x intr: 0x%x\n", hp->intr_error_status, hp->intr_status);
-//		sdhc_dump_regs(hp);
+		//		sdhc_dump_regs(hp);
 		SET(cmd->c_flags, SCF_ITSDONE);
 		hp->data_command = 0;
 		return;
 	}
 
-//	gecko_printf("command_complete, continuing...\n");
+	//	gecko_printf("command_complete, continuing...\n");
 
 	/*
 	 * The host controller removes bits [0:7] from the response
@@ -469,7 +445,7 @@ sdhc_exec_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	 */
 	if (cmd->c_error == 0 && ISSET(cmd->c_flags, SCF_RSP_PRESENT)) {
 		if (ISSET(cmd->c_flags, SCF_RSP_136)) {
-			u_char *p = (u_char *)cmd->c_resp;
+			u_char *p = (u_char *) cmd->c_resp;
 			int i;
 
 			for (i = 0; i < 15; i++)
@@ -485,23 +461,21 @@ sdhc_exec_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	if (cmd->c_error == 0 && cmd->c_datalen > 0)
 		sdhc_transfer_data(hp, cmd);
 
-	DPRINTF(1,("sdhc: cmd %u done (flags=%#x error=%d prev state=%d)\n",
-	    cmd->c_opcode, cmd->c_flags, cmd->c_error, (cmd->c_resp[0] >> 9) & 15));
+	DPRINTF(1, ("sdhc: cmd %u done (flags=%#x error=%d prev state=%d)\n",
+	            cmd->c_opcode, cmd->c_flags, cmd->c_error, (cmd->c_resp[0] >> 9) & 15));
 	SET(cmd->c_flags, SCF_ITSDONE);
 	hp->data_command = 0;
 }
 
-int
-sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
-{
+int sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd) {
 	u_int16_t blksize = 0;
 	u_int16_t blkcount = 0;
 	u_int16_t mode;
 	u_int16_t command;
 	int error;
-	
-	DPRINTF(1,("sdhc: start cmd %u arg=%#x data=%p dlen=%d flags=%#x\n", 
-		cmd->c_opcode, cmd->c_arg, cmd->c_data, cmd->c_datalen, cmd->c_flags));
+
+	DPRINTF(1, ("sdhc: start cmd %u arg=%#x data=%p dlen=%d flags=%#x\n",
+	            cmd->c_opcode, cmd->c_arg, cmd->c_data, cmd->c_datalen, cmd->c_flags));
 
 	/*
 	 * The maximum block length for commands should be the minimum
@@ -531,11 +505,11 @@ sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 		mode |= SDHC_READ_MODE;
 	if (blkcount > 0) {
 		mode |= SDHC_BLOCK_COUNT_ENABLE;
-//		if (blkcount > 1) {
-			mode |= SDHC_MULTI_BLOCK_MODE;
-			/* XXX only for memory commands? */
-			mode |= SDHC_AUTO_CMD12_ENABLE;
-//		}
+		//		if (blkcount > 1) {
+		mode |= SDHC_MULTI_BLOCK_MODE;
+		/* XXX only for memory commands? */
+		mode |= SDHC_AUTO_CMD12_ENABLE;
+		//		}
 	}
 	if (ISSET(hp->flags, SHF_USE_DMA))
 		mode |= SDHC_DMA_ENABLE;
@@ -543,8 +517,7 @@ sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	/*
 	 * Prepare command register value. (2.2.6)
 	 */
-	command = (cmd->c_opcode & SDHC_COMMAND_INDEX_MASK) <<
-	    SDHC_COMMAND_INDEX_SHIFT;
+	command = (cmd->c_opcode & SDHC_COMMAND_INDEX_MASK) << SDHC_COMMAND_INDEX_SHIFT;
 
 	if (ISSET(cmd->c_flags, SCF_RSP_CRC))
 		command |= SDHC_CRC_CHECK_ENABLE;
@@ -576,41 +549,38 @@ sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 			dc_flushrange(cmd->c_data, cmd->c_datalen);
 			ahb_flush_to(AHB_SDHC);
 		}
-		HWRITE4(hp, SDHC_DMA_ADDR, (u32)cmd->c_data);
+		HWRITE4(hp, SDHC_DMA_ADDR, (u32) cmd->c_data);
 	}
 
-	DPRINTF(1,("sdhc: cmd=%#x mode=%#x blksize=%d blkcount=%d\n",
-	    command, mode, blksize, blkcount));
+	DPRINTF(1, ("sdhc: cmd=%#x mode=%#x blksize=%d blkcount=%d\n",
+	            command, mode, blksize, blkcount));
 
 	/*
 	 * Start a CPU data transfer.  Writing to the high order byte
 	 * of the SDHC_COMMAND register triggers the SD command. (1.5)
 	 */
-	HWRITE2(hp, SDHC_BLOCK_SIZE, blksize | 7<<12);
+	HWRITE2(hp, SDHC_BLOCK_SIZE, blksize | 7 << 12);
 	if (blkcount > 0)
 		HWRITE2(hp, SDHC_BLOCK_COUNT, blkcount);
 	HWRITE4(hp, SDHC_ARGUMENT, cmd->c_arg);
-	HWRITE4(hp, SDHC_TRANSFER_MODE, ((u32)command<<16)|mode);
-//	HWRITE2(hp, SDHC_COMMAND, command);
-//	HWRITE2(hp, SDHC_TRANSFER_MODE, mode);
+	HWRITE4(hp, SDHC_TRANSFER_MODE, ((u32) command << 16) | mode);
+	//	HWRITE2(hp, SDHC_COMMAND, command);
+	//	HWRITE2(hp, SDHC_TRANSFER_MODE, mode);
 
 	return 0;
 }
 
-void
-sdhc_transfer_data(struct sdhc_host *hp, struct sdmmc_command *cmd)
-{
+void sdhc_transfer_data(struct sdhc_host *hp, struct sdmmc_command *cmd) {
 	int error;
 	int status;
 
 	error = 0;
 
-	DPRINTF(1,("resp=%#x datalen=%d\n", MMC_R1(cmd->c_resp), cmd->c_datalen));
+	DPRINTF(1, ("resp=%#x datalen=%d\n", MMC_R1(cmd->c_resp), cmd->c_datalen));
 	if (ISSET(hp->flags, SHF_USE_DMA)) {
-		for(;;) {
-			status = sdhc_wait_intr(hp, SDHC_TRANSFER_COMPLETE |
-					SDHC_DMA_INTERRUPT,
-					SDHC_TRANSFER_TIMEOUT);
+		for (;;) {
+			status = sdhc_wait_intr(hp, SDHC_TRANSFER_COMPLETE | SDHC_DMA_INTERRUPT,
+			                        SDHC_TRANSFER_TIMEOUT);
 			if (!status) {
 				gecko_printf("DMA timeout %08x\n", status);
 				error = ETIMEDOUT;
@@ -618,50 +588,47 @@ sdhc_transfer_data(struct sdhc_host *hp, struct sdmmc_command *cmd)
 			}
 
 			if (ISSET(status, SDHC_TRANSFER_COMPLETE)) {
-//				gecko_printf("got a TRANSFER_COMPLETE: %08x\n", status);
+				//				gecko_printf("got a TRANSFER_COMPLETE: %08x\n", status);
 				break;
 			}
 			if (ISSET(status, SDHC_DMA_INTERRUPT)) {
-				DPRINTF(2,("sdhc: dma left:%#x\n", HREAD2(hp, SDHC_BLOCK_COUNT)));
+				DPRINTF(2, ("sdhc: dma left:%#x\n", HREAD2(hp, SDHC_BLOCK_COUNT)));
 				// this works because our virtual memory
 				// addresses are equal to the physical memory
 				// addresses and because we require the target
 				// buffer to be contiguous
 				HWRITE4(hp, SDHC_DMA_ADDR,
-						HREAD4(hp, SDHC_DMA_ADDR));
+				        HREAD4(hp, SDHC_DMA_ADDR));
 				continue;
 			}
 		}
 	} else
 		gecko_printf("fail.\n");
 
-	
 
 #ifdef SDHC_DEBUG
 	/* XXX I forgot why I wanted to know when this happens :-( */
 	if ((cmd->c_opcode == 52 || cmd->c_opcode == 53) &&
 	    ISSET(MMC_R1(cmd->c_resp), 0xcb00))
 		gecko_printf("sdhc: CMD52/53 error response flags %#x\n",
-		    MMC_R1(cmd->c_resp) & 0xff00);
+		             MMC_R1(cmd->c_resp) & 0xff00);
 #endif
 	if (ISSET(cmd->c_flags, SCF_CMD_READ))
-			ahb_flush_from(AHB_SDHC);
+		ahb_flush_from(AHB_SDHC);
 
 	if (error != 0)
 		cmd->c_error = error;
 	SET(cmd->c_flags, SCF_ITSDONE);
 
-	DPRINTF(1,("sdhc: data transfer done (error=%d)\n", cmd->c_error));
+	DPRINTF(1, ("sdhc: data transfer done (error=%d)\n", cmd->c_error));
 	return;
 }
 
 /* Prepare for another command. */
-int
-sdhc_soft_reset(struct sdhc_host *hp, int mask)
-{
+int sdhc_soft_reset(struct sdhc_host *hp, int mask) {
 	int timo;
 
-	DPRINTF(1,("sdhc: software reset reg=%#x\n", mask));
+	DPRINTF(1, ("sdhc: software reset reg=%#x\n", mask));
 
 	HWRITE1(hp, SDHC_SOFTWARE_RESET, mask);
 	for (timo = 10; timo > 0; timo--) {
@@ -671,16 +638,14 @@ sdhc_soft_reset(struct sdhc_host *hp, int mask)
 		HWRITE1(hp, SDHC_SOFTWARE_RESET, 0);
 	}
 	if (timo == 0) {
-		DPRINTF(1,("sdhc: timeout reg=%#x\n", HREAD1(hp, SDHC_SOFTWARE_RESET)));
+		DPRINTF(1, ("sdhc: timeout reg=%#x\n", HREAD1(hp, SDHC_SOFTWARE_RESET)));
 		HWRITE1(hp, SDHC_SOFTWARE_RESET, 0);
 		return (ETIMEDOUT);
 	}
 	return (0);
 }
 
-int
-sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int mask, int timo)
-{
+int sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int mask, int timo) {
 	(void) funcname;
 	(void) line;
 
@@ -693,7 +658,7 @@ sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int m
 
 	for (; timo > 0; timo--) {
 #ifndef CAN_HAZ_IRQ
-		sdhc_irq(); // seems backwards but ok
+		sdhc_irq();    // seems backwards but ok
 #endif
 		if (hp->intr_status != 0) {
 			status = hp->intr_status & mask;
@@ -707,26 +672,26 @@ sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int m
 	}
 	hp->intr_status &= ~status;
 
-	DPRINTF(2,("sdhc: funcname=%s, line=%d, timo=%d status=%#x intr status=%#x error %#x\n", 
-		funcname, line, timo, status, hp->intr_status, hp->intr_error_status));
-	
+	DPRINTF(2, ("sdhc: funcname=%s, line=%d, timo=%d status=%#x intr status=%#x error %#x\n",
+	            funcname, line, timo, status, hp->intr_status, hp->intr_error_status));
+
 	/* Command timeout has higher priority than command complete. */
 	if (ISSET(status, SDHC_ERROR_INTERRUPT)) {
 		gecko_printf("resetting due to error interrupt\n");
-//		sdhc_dump_regs(hp);
-		
+		//		sdhc_dump_regs(hp);
+
 		hp->intr_error_status = 0;
-		(void)sdhc_soft_reset(hp, SDHC_RESET_DAT|SDHC_RESET_CMD);
+		(void) sdhc_soft_reset(hp, SDHC_RESET_DAT | SDHC_RESET_CMD);
 		status = 0;
 	}
 
 	/* Command timeout has higher priority than command complete. */
 	if (ISSET(status, SDHC_ERROR_TIMEOUT)) {
 		gecko_printf("not resetting due to timeout\n");
-//		sdhc_dump_regs(hp);
-		
+		//		sdhc_dump_regs(hp);
+
 		hp->intr_error_status = 0;
-//		(void)sdhc_soft_reset(hp, SDHC_RESET_DAT|SDHC_RESET_CMD);
+		//		(void)sdhc_soft_reset(hp, SDHC_RESET_DAT|SDHC_RESET_CMD);
 		status = 0;
 	}
 
@@ -736,24 +701,22 @@ sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int m
 /*
  * Established by attachment driver at interrupt priority IPL_SDMMC.
  */
-int
-sdhc_intr(void)
-{
+int sdhc_intr(void) {
 	u_int16_t status;
 
-	DPRINTF(1,("shdc_intr():\n"));
-//	sdhc_dump_regs(&sc_host);
-		
+	DPRINTF(1, ("shdc_intr():\n"));
+	//	sdhc_dump_regs(&sc_host);
+
 	/* Find out which interrupts are pending. */
 	status = HREAD2(&sc_host, SDHC_NINTR_STATUS);
 	if (!ISSET(status, SDHC_NINTR_STATUS_MASK)) {
 		DPRINTF(1, ("unknown interrupt\n"));
 		return 0;
 	}
-	
+
 	/* Acknowledge the interrupts we are about to handle. */
 	HWRITE2(&sc_host, SDHC_NINTR_STATUS, status);
-	DPRINTF(2,("sdhc: interrupt status=%d\n", status));
+	DPRINTF(2, ("sdhc: interrupt status=%d\n", status));
 
 	/* Service error interrupts. */
 	if (ISSET(status, SDHC_ERROR_INTERRUPT)) {
@@ -764,21 +727,21 @@ sdhc_intr(void)
 		error = HREAD2(&sc_host, SDHC_EINTR_STATUS);
 		signal = HREAD2(&sc_host, SDHC_EINTR_SIGNAL_EN);
 		HWRITE2(&sc_host, SDHC_EINTR_SIGNAL_EN, 0);
-		(void)sdhc_soft_reset(&sc_host, SDHC_RESET_DAT|SDHC_RESET_CMD);
+		(void) sdhc_soft_reset(&sc_host, SDHC_RESET_DAT | SDHC_RESET_CMD);
 		if (sc_host.data_command == 1) {
 			sc_host.data_command = 0;
 
-		// TODO: add a way to send commands from irq
-		// context and uncomment this
-//		sdmmc_abort();
+			// TODO: add a way to send commands from irq
+			// context and uncomment this
+			//		sdmmc_abort();
 		}
 		HWRITE2(&sc_host, SDHC_EINTR_STATUS, error);
 		HWRITE2(&sc_host, SDHC_EINTR_SIGNAL_EN, signal);
 
-		DPRINTF(2,("sdhc: error interrupt, status=%d\n", error));
+		DPRINTF(2, ("sdhc: error interrupt, status=%d\n", error));
 
-		if (ISSET(error, SDHC_CMD_TIMEOUT_ERROR|
-	 	    SDHC_DATA_TIMEOUT_ERROR)) {
+		if (ISSET(error, SDHC_CMD_TIMEOUT_ERROR |
+		                     SDHC_DATA_TIMEOUT_ERROR)) {
 			sc_host.intr_error_status |= error;
 			sc_host.intr_status |= status;
 		}
@@ -786,7 +749,7 @@ sdhc_intr(void)
 
 #ifdef CAN_HAZ_IPC
 	/* Wake up the sdmmc event thread to scan for cards. */
-	 if (ISSET(status, SDHC_CARD_REMOVAL|SDHC_CARD_INSERTION)) {
+	if (ISSET(status, SDHC_CARD_REMOVAL | SDHC_CARD_INSERTION)) {
 		// this pushes a request to the slow queue so that we
 		// don't block other IRQs.
 		ipc_enqueue_slow(IPC_DEV_SDHC, IPC_SDHC_DISCOVER, 0);
@@ -796,81 +759,75 @@ sdhc_intr(void)
 	 * Wake up the blocking process to service command
 	 * related interrupt(s).
 	 */
-	if (ISSET(status, SDHC_BUFFER_READ_READY|
-	    SDHC_BUFFER_WRITE_READY|SDHC_COMMAND_COMPLETE|
-	     SDHC_TRANSFER_COMPLETE|SDHC_DMA_INTERRUPT)) {
+	if (ISSET(status, SDHC_BUFFER_READ_READY |
+	                      SDHC_BUFFER_WRITE_READY | SDHC_COMMAND_COMPLETE |
+	                      SDHC_TRANSFER_COMPLETE | SDHC_DMA_INTERRUPT)) {
 		sc_host.intr_status |= status;
 	}
 
 	/* Service SD card interrupts. */
-	if  (ISSET(status, SDHC_CARD_INTERRUPT)) {
-		DPRINTF(0,("sdhc: card interrupt\n"));
+	if (ISSET(status, SDHC_CARD_INTERRUPT)) {
+		DPRINTF(0, ("sdhc: card interrupt\n"));
 		HCLR2(&sc_host, SDHC_NINTR_STATUS_EN, SDHC_CARD_INTERRUPT);
 	}
 	return 1;
 }
 
 #ifdef SDHC_DEBUG
-void
-sdhc_dump_regs(struct sdhc_host *hp)
-{
+void sdhc_dump_regs(struct sdhc_host *hp) {
 	gecko_printf("0x%02x PRESENT_STATE:    %x\n", SDHC_PRESENT_STATE,
-	    HREAD4(hp, SDHC_PRESENT_STATE));
+	             HREAD4(hp, SDHC_PRESENT_STATE));
 	gecko_printf("0x%02x POWER_CTL:        %x\n", SDHC_POWER_CTL,
-	    HREAD1(hp, SDHC_POWER_CTL));
+	             HREAD1(hp, SDHC_POWER_CTL));
 	gecko_printf("0x%02x NINTR_STATUS:     %x\n", SDHC_NINTR_STATUS,
-	    HREAD2(hp, SDHC_NINTR_STATUS));
+	             HREAD2(hp, SDHC_NINTR_STATUS));
 	gecko_printf("0x%02x EINTR_STATUS:     %x\n", SDHC_EINTR_STATUS,
-	    HREAD2(hp, SDHC_EINTR_STATUS));
+	             HREAD2(hp, SDHC_EINTR_STATUS));
 	gecko_printf("0x%02x NINTR_STATUS_EN:  %x\n", SDHC_NINTR_STATUS_EN,
-	    HREAD2(hp, SDHC_NINTR_STATUS_EN));
+	             HREAD2(hp, SDHC_NINTR_STATUS_EN));
 	gecko_printf("0x%02x EINTR_STATUS_EN:  %x\n", SDHC_EINTR_STATUS_EN,
-	    HREAD2(hp, SDHC_EINTR_STATUS_EN));
+	             HREAD2(hp, SDHC_EINTR_STATUS_EN));
 	gecko_printf("0x%02x NINTR_SIGNAL_EN:  %x\n", SDHC_NINTR_SIGNAL_EN,
-	    HREAD2(hp, SDHC_NINTR_SIGNAL_EN));
+	             HREAD2(hp, SDHC_NINTR_SIGNAL_EN));
 	gecko_printf("0x%02x EINTR_SIGNAL_EN:  %x\n", SDHC_EINTR_SIGNAL_EN,
-	    HREAD2(hp, SDHC_EINTR_SIGNAL_EN));
+	             HREAD2(hp, SDHC_EINTR_SIGNAL_EN));
 	gecko_printf("0x%02x CAPABILITIES:     %x\n", SDHC_CAPABILITIES,
-	    HREAD4(hp, SDHC_CAPABILITIES));
+	             HREAD4(hp, SDHC_CAPABILITIES));
 	gecko_printf("0x%02x MAX_CAPABILITIES: %x\n", SDHC_MAX_CAPABILITIES,
-	    HREAD4(hp, SDHC_MAX_CAPABILITIES));
+	             HREAD4(hp, SDHC_MAX_CAPABILITIES));
 }
 #endif
 
 #include "hollywood.h"
 
-void sdhc_irq(void)
-{
+void sdhc_irq(void) {
 	sdhc_intr();
 }
 
-void sdhc_init(void)
-{
+void sdhc_init(void) {
 #ifdef CAN_HAZ_IRQ
 	irq_enable(IRQ_SDHC);
 #endif
 	sdhc_host_found(0, SDHC_REG_BASE, 1);
 }
 
-void sdhc_exit(void)
-{
+void sdhc_exit(void) {
 #ifdef CAN_HAZ_IRQ
-       irq_disable(IRQ_SDHC);
+	irq_disable(IRQ_SDHC);
 #endif
-       sdhc_shutdown();
+	sdhc_shutdown();
 }
 
 #ifdef CAN_HAZ_IPC
-void sdhc_ipc(volatile ipc_request *req)
-{
+void sdhc_ipc(volatile ipc_request *req) {
 	switch (req->req) {
-	case IPC_SDHC_DISCOVER:
-	sdmmc_needs_discover();
-		break;
-	case IPC_SDHC_EXIT:
-		sdhc_exit();
-		ipc_post(req->code, req->tag, 0);
-		break;
+		case IPC_SDHC_DISCOVER:
+			sdmmc_needs_discover();
+			break;
+		case IPC_SDHC_EXIT:
+			sdhc_exit();
+			ipc_post(req->code, req->tag, 0);
+			break;
 	}
 }
 #endif

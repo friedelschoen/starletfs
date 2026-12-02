@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	ELF structures
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    ELF structures
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 
@@ -16,7 +16,7 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 #define EI_NIDENT 16
 
 typedef struct {
-	unsigned char   e_ident[EI_NIDENT];
+	unsigned char e_ident[EI_NIDENT];
 	u16 e_type;
 	u16 e_machine;
 	u32 e_version;
@@ -43,13 +43,13 @@ typedef struct {
 	u32 p_align;
 } Elf32_Phdr;
 
-#define PT_NULL     0
-#define PT_LOAD     1
-#define PT_DYNAMIC  2
-#define PT_INTERP   3
-#define PT_NOTE     4
-#define PT_SHLIB    5
-#define PT_PHDR     6
+#define PT_NULL    0
+#define PT_LOAD    1
+#define PT_DYNAMIC 2
+#define PT_INTERP  3
+#define PT_NOTE    4
+#define PT_SHLIB   5
+#define PT_PHDR    6
 
 typedef struct {
 	u32 hdrsize;
@@ -59,4 +59,3 @@ typedef struct {
 } ioshdr;
 
 #endif
-

@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	system startup
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    system startup
 
 Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 # This code is licensed to you under the terms of the GNU GPL, version 2;
@@ -15,4 +15,3 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 void debug_output(u8 byte);
 
 #endif
-

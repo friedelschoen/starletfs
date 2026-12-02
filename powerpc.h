@@ -1,6 +1,6 @@
 /*
-	mini - a Free Software replacement for the Nintendo/BroadOn IOS.
-	PowerPC support code
+    mini - a Free Software replacement for the Nintendo/BroadOn IOS.
+    PowerPC support code
 
 Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
@@ -20,4 +20,3 @@ void powerpc_reset(void);
 void powerpc_ipc(volatile ipc_request *req);
 
 #endif
-
