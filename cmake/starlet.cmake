@@ -1,0 +1,32 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+set(CROSS_COMPILE "armeb-none-eabi-"
+    CACHE STRING "Cross compiler prefix")
+
+set(CMAKE_C_COMPILER   "${CROSS_COMPILE}gcc")
+set(CMAKE_ASM_COMPILER "${CROSS_COMPILE}gcc")
+set(CMAKE_AR           "${CROSS_COMPILE}ar")
+set(CMAKE_RANLIB       "${CROSS_COMPILE}ranlib")
+set(CMAKE_LINKER       "${CROSS_COMPILE}ld")
+set(CMAKE_OBJCOPY      "${CROSS_COMPILE}objcopy")
+set(CMAKE_OBJDUMP      "${CROSS_COMPILE}objdump")
+set(CMAKE_STRIP        "${CROSS_COMPILE}strip")
+
+set(ARCH_FLAGS
+    "-mcpu=arm926ej-s -marm -mbig-endian -mfloat-abi=soft")
+
+set(CMAKE_EXECUTABLE_SUFFIX ".elf")
+
+set(CMAKE_C_FLAGS_INIT   "${ARCH_FLAGS}")
+set(CMAKE_ASM_FLAGS_INIT "${ARCH_FLAGS}")
+
+set(CMAKE_EXE_LINKER_FLAGS_INIT
+    "${ARCH_FLAGS} -mbe32 -nostartfiles -nodefaultlibs")
+
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)

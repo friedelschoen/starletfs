@@ -1,8 +1,2 @@
-git_version.h
-*.d
-*.bin
-*.elf
-*.map
-*~
-*.o
-.*.swp
+.gitignore
+build
